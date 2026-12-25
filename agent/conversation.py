@@ -27,6 +27,8 @@ def chat(conv: Conversation, text: str, *, max_tool_rounds: int = 4) -> str:
     # Keep even a failed attempt available for evals, but don't pollute history.
     turn = [{"role": "user", "content": text}]
     conv.last_turn = turn
+
+    # The next iteration sends these tool results back to the model.
     for round_index in range(max_tool_rounds + 1):
         reply = conv.llm.send_message(conv.messages + turn, tools=TOOLS)
         turn.append(reply)
