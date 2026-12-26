@@ -1,9 +1,58 @@
 """Run JSONL cases using an evaluator supplied as module:factory."""
 
 import argparse
-from importlib import import_module
 import json
+from importlib import import_module
 from pathlib import Path
+
+
+def run(file, evaluator, *, trials=1, case_id=None):
+    """Yield one structured result per trial, without printing or exiting."""
+    if trials < 1:
+        raise ValueError("trials must be positive")
+    cases = []
+    for line_no, line in enumerate(
+        Path(file).read_text(encoding="utf-8").splitlines(), 1
+    ):
+        if not line.strip():
+            continue
+        try:
+            case = json.loads(line)
+        except json.JSONDecodeError as error:
+            raise ValueError(f"Invalid JSON on line {line_no}") from error
+        if not isinstance(case, dict):
+            raise ValueError(f"Expected a JSON object on line {line_no}")
+        if case_id is None or case.get("id") == case_id:
+            cases.append((case.get("id", f"line-{line_no}"), line))
+    if not cases:
+        raise ValueError("No matching cases")
+
+    module, name = evaluator.split(":", 1)
+    evaluate = getattr(import_module(module), name)()
+    if not callable(evaluate):
+        raise TypeError("Evaluator factory must return a callable")
+
+    for label, line in cases:
+        for trial in range(1, trials + 1):
+            try:
+                issues = evaluate(json.loads(line))
+                if not isinstance(issues, list):
+                    raise TypeError("Evaluator must return a list of issues")
+                json.dumps(issues)
+            except Exception as error:
+                yield {
+                    "case": label,
+                    "trial": trial,
+                    "status": "ERROR",
+                    "details": type(error).__name__,
+                }
+            else:
+                yield {
+                    "case": label,
+                    "trial": trial,
+                    "status": "FAIL" if issues else "PASS",
+                    "details": issues,
+                }
 
 
 def main():
@@ -13,52 +62,24 @@ def main():
     parser.add_argument("--trials", type=int, default=1)
     parser.add_argument("--case", help="Match the optional id field")
     args = parser.parse_args()
-    if args.trials < 1:
-        parser.error("--trials must be positive")
-
+    counts = {"PASS": 0, "FAIL": 0, "ERROR": 0}
     try:
-        cases = []
-        for line_no, line in enumerate(
-            args.file.read_text(encoding="utf-8").splitlines(), 1
+        for result in run(
+            args.file, args.evaluator, trials=args.trials, case_id=args.case
         ):
-            if not line.strip():
-                continue
-            try:
-                case = json.loads(line)
-            except json.JSONDecodeError as error:
-                parser.error(f"Invalid JSON on line {line_no}: {error.msg}")
-            if not isinstance(case, dict):
-                parser.error(f"Expected a JSON object on line {line_no}")
-            if args.case is None or case.get("id") == args.case:
-                cases.append((case.get("id", f"line-{line_no}"), line))
-        if not cases:
-            parser.error("No matching cases")
-        module, name = args.evaluator.split(":", 1)
-        evaluate = getattr(import_module(module), name)()
-        if not callable(evaluate):
-            raise TypeError("Evaluator factory must return a callable")
+            status = result["status"]
+            counts[status] += 1
+            details = json.dumps(result["details"], ensure_ascii=False)
+            print(f"[{status}] {result['case']} #{result['trial']}: {details}")
+    except ModuleNotFoundError as error:
+        parser.exit(2, f"Setup failed: module not found: {error.name}\n")
     except Exception as error:
         parser.exit(2, f"Setup failed: {type(error).__name__}\n")
-
-    passed = failed = errors = 0
-    for label, line in cases:
-        for trial in range(1, args.trials + 1):
-            try:
-                issues = evaluate(json.loads(line))
-                if not isinstance(issues, list):
-                    raise TypeError("Evaluator must return a list of issues")
-                details = json.dumps(issues, ensure_ascii=False)
-            except Exception as error:
-                errors += 1
-                print(f"[ERROR] {label} #{trial}: {type(error).__name__}")
-                continue
-            passed += not issues
-            failed += bool(issues)
-            print(f"[{'FAIL' if issues else 'PASS'}] {label} #{trial}: {details}")
     print(
-        f"Overall: {passed}/{passed + failed + errors} passed; {failed} failed; {errors} errors"
+        f"Overall: {counts['PASS']}/{sum(counts.values())} passed; "
+        f"{counts['FAIL']} failed; {counts['ERROR']} errors"
     )
-    return 2 if errors else int(bool(failed))
+    return 2 if counts["ERROR"] else int(bool(counts["FAIL"]))
 
 
 if __name__ == "__main__":

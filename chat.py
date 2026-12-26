@@ -1,9 +1,17 @@
 from agent.conversation import Conversation, chat
 
 
+def new_conversation() -> Conversation:
+    return Conversation()
+
+
+def send_message(conversation: Conversation, text: str) -> str:
+    return chat(conversation, text)
+
+
 def main() -> None:
     try:
-        conversation = Conversation()
+        conversation = new_conversation()
     except ValueError as error:
         raise SystemExit(str(error)) from None
 
