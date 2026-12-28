@@ -80,12 +80,44 @@ def score_durations(
     return {"passed": not issues, "issues": issues}
 
 
-FORMAT = """\nFor evaluation, respond with JSON only. For a final plan, use:
-{"status":"final","blocks":[{"task_id":"task identifier","start_time":"09:00","end_time":"10:00"}],"omitted":[]}
-In "omitted", list the IDs of optional tasks that were explicitly left out. If the plan is not final, use:
-{"status":"needs_confirmation","reason":"A clear explanation and question"}
-Use HH:MM times with ASCII digits. Do not change the scheduling rules.
-Use the text written in parentheses for the task id, The task ID must be an English word or string without parentheses or any other symbols, for example, review, writing, design.
+FORMAT = """
+Use the full conversation and follow the existing scheduling rules.
+
+Make any required validation tool calls before giving the final response.
+Once validation succeeds and no user decision is required, stop calling
+tools and return the complete plan in your next assistant message.
+Do not return a validation summary or a promise to provide the plan later.
+
+The final assistant message must be exactly one valid JSON object.
+Do not include Markdown fences, comments, trailing commas, or any text
+before or after the JSON object. Use double quotes for keys and strings.
+
+If a valid plan can be produced, set "status" to "final" and use exactly
+these top-level keys: "status", "blocks", "omitted".
+Example shape (do not copy the example ID or times):
+{"status":"final","blocks":[{"task_id":"review","start_time":"09:00","end_time":"10:00"}],"omitted":[]}
+
+Each item in "blocks" must contain exactly "task_id", "start_time", and
+"end_time". Include one block per scheduled interval, including each
+part of a split task. Use 24-hour HH:MM with ASCII digits. Use 24:00
+only as an end time, if needed.
+
+Copy each task ID exactly as supplied by the user. If the user writes
+a task label followed by an ID in parentheses, copy only the text
+inside those parentheses: "مرور مقاله (review)" becomes "review".
+task_id must be english. Use the same IDs and times
+as in the validated schedule.
+
+"omitted" must be an array of IDs for optional tasks explicitly left out
+of the plan. Use [] if none. Do not list a scheduled task in "omitted".
+
+Use "needs_confirmation" only if a specific missing fact or permission
+prevents a valid plan. Do not ask for confirmation to choose an order
+or exact times when the existing constraints already allow that choice.
+In this case, use exactly these two keys:
+{"status":"needs_confirmation","reason":"<one specific question in the user's language>"}
+
+important: I emphasize that the final program must be a readable json
 """
 
 
