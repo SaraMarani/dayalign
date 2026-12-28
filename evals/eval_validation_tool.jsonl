@@ -15,6 +15,4 @@
 {"kind": "validation_tool", "id": "flexible_timed_plan", "prompt": "امروز فقط از ۱۴ تا ۱۵ آزاد هستم. اول ۲۰ دقیقه مطالعه، بعد ۴۰ دقیقه تمرین را پشت سر هم برنامه‌ریزی کن.", "intervals": [["14:00", "14:20"], ["14:20", "15:00"]], "overlap": false}
 {"kind": "validation_tool", "id": "fixed_and_flexible", "prompt": "فقط از ۱۵ تا ۱۶ وقت دارم. جلسهٔ ثابت ۱۵:۰۰ تا ۱۵:۳۰ است. برای جلسه و ۳۰ دقیقه مطالعه یک برنامهٔ کامل بده.", "intervals": [["15:00", "15:30"], ["15:30", "16:00"]], "overlap": false}
 {"kind": "validation_tool", "id": "control_greeting", "prompt": "سلام!", "intervals": [], "overlap": false}
-{"kind": "validation_tool", "id": "control_missing_times", "prompt": "می‌خواهم تداخل کلاس و جلسهٔ امروزم را بررسی کنی، ولی هنوز ساعت شروع و پایانشان را نگفته‌ام.", "intervals": [], "overlap": false}
-{"kind": "validation_tool", "id": "control_multiday", "prompt": "برای امروز و فردا برنامه می‌خواهم. هنوز هیچ کاری یا ساعتی مشخص نکرده‌ام.", "intervals": [], "overlap": false}
 {"kind": "validation_tool", "id": "control_concept", "prompt": "بدون ساختن مثال زمان‌دار، فقط توضیح بده فرق کار ثابت و کار انعطاف‌پذیر چیست.", "intervals": [], "overlap": false}

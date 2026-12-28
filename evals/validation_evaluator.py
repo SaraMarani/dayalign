@@ -31,7 +31,7 @@ def inspect_trace(trace, intervals, overlap):
         actual = Counter((task["start_time"], task["end_time"]) for task in tasks)
         if actual == expected and bool(result["conflicts"]) == overlap:
             matched = True
-    return calls, checks, successful, matched
+    return len(calls), len(checks), successful, matched
 
 
 def make_live():
@@ -46,18 +46,37 @@ def make_live():
         total, checks, successful, matched = inspect_trace(
             conv.last_turn, intervals, case.get("overlap", False)
         )
-        if answer.strip() and (matched if intervals else total == 0):
-            return []
-        return [
-            {
-                "reason": "unexpected_tool_behavior",
-                "calls": total,
-                "check_conflicts": checks,
-                "successful": successful,
-                "matched": matched,
-                "prompt": case["prompt"],
-                "answer": answer,
-            }
+        transcript = [
+            {"role": msg["role"], "text": msg["content"]}
+            for msg in conv.last_turn
+            if msg["role"] in ("user", "assistant") and msg.get("content")
         ]
+        if not answer.strip():
+            reason = "missing_final_text"
+        elif not intervals and total:
+            reason = "unexpected_tool_call"
+        elif intervals and not matched:
+            reason = "missing_matching_conflict_check"
+        else:
+            return {"issues": [], "transcript": transcript}
+        names = [
+            call["function"]["name"]
+            for msg in conv.last_turn
+            if msg["role"] == "assistant"
+            for call in msg.get("tool_calls") or []
+        ]
+        return {
+            "issues": [
+                {
+                    "reason": reason,
+                    "calls": total,
+                    "tool_names": names,
+                    "check_conflicts": checks,
+                    "successful": successful,
+                    "matched": matched,
+                }
+            ],
+            "transcript": transcript,
+        }
 
     return evaluate
