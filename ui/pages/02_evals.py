@@ -1,5 +1,6 @@
 """Display eval results using the same runner as the CLI."""
 from collections import Counter
+from html import escape
 from pathlib import Path
 
 import streamlit as st
@@ -9,7 +10,7 @@ from evals.run import run
 EVALS = Path(__file__).resolve().parents[2] / 'evals'
 PRESETS = {
     'مدت کارها — بازپخش آفلاین': ('eval_duration_policy.jsonl', 'duration_evaluator:make_replay'),
-    'مدت کارها — مدل زنده': ('eval_duration_policy.jsonl', 'duration_evaluator:make_live'),
+    'مدت کارها — مدل زنده': ('eval_duration_live.jsonl', 'duration_evaluator:make_live'),
     'فراخوانی ابزار تداخل — مدل زنده': ('eval_validation_tool.jsonl', 'validation_evaluator:make_live'),
 }
 
@@ -43,7 +44,18 @@ def main():
     for row in results:
         if row['status'] != 'PASS':
             with st.expander(f"{row['status']} · {row['case']} · #{row['trial']}"):
-                st.json(row['details'])
+                for entry in row.get('transcript', []):
+                    label = 'کاربر' if entry['role'] == 'user' else 'DayAlign'
+                    text = escape(entry['text'])
+                    st.markdown(
+                        '<div dir="rtl" style="text-align:right;margin-bottom:1rem">'
+                        f'<b>{label}</b>'
+                        '<div style="white-space:pre-wrap;overflow-wrap:anywhere">'
+                        f'{text}</div></div>',
+                        unsafe_allow_html=True,
+                    )
 
+                st.markdown('**جزئیات ارزیابی**')
+                st.json(row['details'])
 
 main()

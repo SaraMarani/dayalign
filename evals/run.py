@@ -35,10 +35,19 @@ def run(file, evaluator, *, trials=1, case_id=None):
     for label, line in cases:
         for trial in range(1, trials + 1):
             try:
-                issues = evaluate(json.loads(line))
-                if not isinstance(issues, list):
-                    raise TypeError("Evaluator must return a list of issues")
-                json.dumps(issues)
+                result = evaluate(json.loads(line))
+                if isinstance(result, dict):
+                    issues = result['issues']
+                    transcript = result.get('transcript', [])
+                else:
+                    issues = result
+                    transcript = []
+
+                if not isinstance(issues, list) or not isinstance(transcript, list):
+                    raise TypeError('Expected lists of issues and transcript entries')
+
+                json.dumps([issues, transcript])
+
             except Exception as error:
                 yield {
                     "case": label,
@@ -52,6 +61,7 @@ def run(file, evaluator, *, trials=1, case_id=None):
                     "trial": trial,
                     "status": "FAIL" if issues else "PASS",
                     "details": issues,
+                    "transcript": transcript,
                 }
 
 

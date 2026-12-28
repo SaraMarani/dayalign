@@ -84,7 +84,9 @@ FORMAT = """\nFor evaluation, respond with JSON only. For a final plan, use:
 {"status":"final","blocks":[{"task_id":"task identifier","start_time":"09:00","end_time":"10:00"}],"omitted":[]}
 In "omitted", list the IDs of optional tasks that were explicitly left out. If the plan is not final, use:
 {"status":"needs_confirmation","reason":"A clear explanation and question"}
-Use HH:MM times with ASCII digits. Do not change the scheduling rules."""
+Use HH:MM times with ASCII digits. Do not change the scheduling rules.
+Use the text written in parentheses for the task id, The task ID must be an English word or string without parentheses or any other symbols, for example, review, writing, design.
+"""
 
 
 def score(case, plan):
@@ -114,14 +116,27 @@ def make_live():
 
     def evaluate(case):
         conv = Conversation(llm=llm)
-        for message in case["messages"][:-1]:
-            chat(conv, message)
-        text = chat(conv, case["messages"][-1] + FORMAT).strip()
-        if text.startswith("```") and text.endswith("```"):
-            text = text.partition("\n")[2][:-3].strip()
+        transcript = []
+        messages = case['messages']
+
+        for index, message in enumerate(messages):
+            prompt = message + FORMAT if index == len(messages) - 1 else message
+            reply = chat(conv, prompt)
+            transcript.extend([
+                {'role': 'user', 'text': message},
+                {'role': 'assistant', 'text': reply},
+            ])
+
+        text = reply.strip()
+        if text.startswith('```') and text.endswith('```'):
+            text = text.partition('\n')[2][:-3].strip()
+
         try:
-            return score(case, json.loads(text))
+            issues = score(case, json.loads(text))
         except (ValueError, KeyError, TypeError):
-            return [{"reason": "invalid_response_format"}]
+            issues = [{'reason': 'invalid_response_format'}]
+
+        return {'issues': issues, 'transcript': transcript}
+
 
     return evaluate
