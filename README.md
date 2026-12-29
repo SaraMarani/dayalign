@@ -105,7 +105,7 @@ python -m evals.run evals/eval_validation_tool.jsonl --evaluator evals.validatio
 
 This suite checks whether the model calls the conflict-checking tool when expected and avoids tool calls in control cases where none are needed.
 
-### Run one case or show the CLI help
+### show the CLI help
 
 ```bash
 python -m evals.run --help
