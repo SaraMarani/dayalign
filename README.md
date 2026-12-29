@@ -89,10 +89,6 @@ Replay scores the `recorded_plan` in each JSONL case without calling the model. 
 
 ### Live duration evaluation
 
-```bash
-python -m evals.run evals/eval_duration_policy.jsonl --evaluator evals.duration_evaluator:make_live --trials 5
-```
-
 The live evaluator runs the model and scores the final JSON plan. The command above runs each case five times. If you have the separate `eval_duration_live.jsonl` file, place it in `evals/` and run:
 
 ```bash
@@ -112,7 +108,6 @@ This suite checks whether the model calls the conflict-checking tool when expect
 ### Run one case or show the CLI help
 
 ```bash
-python -m evals.run evals/eval_duration_policy.jsonl --evaluator evals.duration_evaluator:make_replay --case explicit_duration_change
 python -m evals.run --help
 ```
 
