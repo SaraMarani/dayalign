@@ -122,6 +122,14 @@ important: I emphasize that the final program must be a readable json
 
 
 def score(case, plan):
+    if case.get("expected_status") == "needs_confirmation":
+        if (
+            plan["status"] == "needs_confirmation"
+            and str(plan.get("reason", "")).strip()
+        ):
+            return []
+        return [{"reason": "expected_needs_confirmation", "status": plan["status"]}]
+    
     if plan["status"] != "final":
         return [{"reason": "no_final_plan", "status": plan["status"]}]
     blocks = plan["blocks"]
