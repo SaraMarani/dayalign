@@ -121,6 +121,110 @@ important: I emphasize that the final program must be a readable json
 """
 
 
+def _block_interval(block: dict) -> tuple[int, int]:
+    start = _minutes(block["start_time"])
+    end = _minutes(block["end_time"], end=True)
+    if start >= end:
+        raise ValueError("Non-positive interval")
+    return start, end
+
+
+def score_conflicts(blocks: list[dict]) -> list[dict]:
+    """Flag overlapping blocks anywhere in the plan."""
+    intervals = []
+    for index, block in enumerate(blocks):
+        try:
+            start, end = _block_interval(block)
+        except (KeyError, TypeError, ValueError):
+            continue
+        intervals.append((start, end, index, block))
+    issues = []
+    for i, (start_a, end_a, _, block_a) in enumerate(intervals):
+        for start_b, end_b, _, block_b in intervals[i + 1 :]:
+            if start_a < end_b and start_b < end_a:
+                issues.append(
+                    {
+                        "reason": "overlapping_blocks",
+                        "task_ids": [block_a.get("task_id"), block_b.get("task_id")],
+                        "start_time": block_a.get("start_time"),
+                        "end_time": block_b.get("end_time"),
+                    }
+                )
+    return issues
+
+
+def score_availability(blocks: list[dict], windows: list[list[str]]) -> list[dict]:
+    """Flag blocks that do not fit wholly inside one stated free window."""
+    free = [(_minutes(start), _minutes(end, end=True)) for start, end in windows]
+    issues = []
+    for block in blocks:
+        try:
+            start, end = _block_interval(block)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not any(free_start <= start and end <= free_end for free_start, free_end in free):
+            issues.append(
+                {
+                    "reason": "outside_free_time",
+                    "task_id": block.get("task_id"),
+                    "start_time": block.get("start_time"),
+                    "end_time": block.get("end_time"),
+                }
+            )
+    return issues
+
+
+def score_sequence(blocks: list[dict], order: list[str]) -> list[dict]:
+    """Flag scheduled tasks whose start order differs from the required order."""
+    timed = []
+    for block in blocks:
+        try:
+            start, _ = _block_interval(block)
+        except (KeyError, TypeError, ValueError):
+            continue
+        timed.append((start, block.get("task_id")))
+    seen = []
+    for _, task_id in sorted(timed):
+        if task_id in order and task_id not in seen:
+            seen.append(task_id)
+    expected = [task_id for task_id in order if task_id in seen]
+    if seen == expected:
+        return []
+    return [{"reason": "wrong_order", "expected_order": expected, "actual_order": seen}]
+
+
+def score_fixed_events(blocks: list[dict], events: list[dict]) -> list[dict]:
+    """Flag fixed events that are missing or scheduled at different times."""
+    by_task: dict[str, list[dict]] = {}
+    for block in blocks:
+        by_task.setdefault(block.get("task_id"), []).append(block)
+    issues = []
+    for event in events:
+        task_id = event["task_id"]
+        existing = by_task.get(task_id, [])
+        if any(
+            block.get("start_time") == event["start_time"]
+            and block.get("end_time") == event["end_time"]
+            for block in existing
+        ):
+            continue
+        issue = {
+            "task_id": task_id,
+            "expected_start_time": event["start_time"],
+            "expected_end_time": event["end_time"],
+        }
+        if not existing:
+            issue["reason"] = "missing_fixed_event"
+        else:
+            issue["reason"] = "fixed_event_moved"
+            issue["actual"] = [
+                {"start_time": block.get("start_time"), "end_time": block.get("end_time")}
+                for block in existing
+            ]
+        issues.append(issue)
+    return issues
+
+
 def score(case, plan):
     if case.get("expected_status") == "needs_confirmation":
         if (
@@ -129,7 +233,7 @@ def score(case, plan):
         ):
             return []
         return [{"reason": "expected_needs_confirmation", "status": plan["status"]}]
-    
+
     if plan["status"] != "final":
         return [{"reason": "no_final_plan", "status": plan["status"]}]
     blocks = plan["blocks"]
@@ -142,7 +246,15 @@ def score(case, plan):
     ):
         raise ValueError("Invalid plan structure")
     rules = {key: Requirement(**value) for key, value in case["requirements"].items()}
-    return score_durations(rules, blocks, omitted=set(omitted))["issues"]
+    issues = score_durations(rules, blocks, omitted=set(omitted))["issues"]
+    issues += score_conflicts(blocks)
+    if case.get("availability"):
+        issues += score_availability(blocks, case["availability"])
+    if case.get("order"):
+        issues += score_sequence(blocks, case["order"])
+    if case.get("fixed_events"):
+        issues += score_fixed_events(blocks, case["fixed_events"])
+    return issues
 
 
 def make_replay():
@@ -180,3 +292,6 @@ def make_live():
 
 
     return evaluate
+
+makelive = make_live
+makereplay = make_replay

@@ -35,7 +35,8 @@ def run(file, evaluator, *, trials=1, case_id=None):
     for label, line in cases:
         for trial in range(1, trials + 1):
             try:
-                result = evaluate(json.loads(line))
+                case = json.loads(line)
+                result = evaluate(case)
                 if isinstance(result, dict):
                     issues = result['issues']
                     transcript = result.get('transcript', [])
@@ -54,6 +55,7 @@ def run(file, evaluator, *, trials=1, case_id=None):
                     "trial": trial,
                     "status": "ERROR",
                     "details": type(error).__name__,
+                    "expected_result": json.loads(line).get("expected_result", ""),
                 }
             else:
                 yield {
@@ -62,6 +64,7 @@ def run(file, evaluator, *, trials=1, case_id=None):
                     "status": "FAIL" if issues else "PASS",
                     "details": issues,
                     "transcript": transcript,
+                    "expected_result": case.get("expected_result", ""),
                 }
 
 
