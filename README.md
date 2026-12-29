@@ -29,7 +29,7 @@ py -m venv .venv
 For the CLI, evaluations, and tests:
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install -r requirement.txt
 ```
 
 ### Configure the model
@@ -99,14 +99,6 @@ The live evaluator runs the model and scores the final JSON plan. The command ab
 python -m evals.run evals/eval_duration_live.jsonl --evaluator evals.duration_evaluator:make_live --trials 5
 ```
 
-### Live duration baseline
-
-The baseline case file is not bundled in the current project directory. Place your copy of `eval_duration_baseline.jsonl` in `evals/` before running the following command or selecting the baseline preset in Streamlit:
-
-```bash
-python -m evals.run evals/eval_duration_baseline.jsonl --evaluator evals.duration_evaluator:make_live --trials 5
-```
-
 **This command does not disable `check_durations`.** It only changes the case file. To measure the tool's effect, run the same cases with the same model settings, changing only whether the tool is available. Compare the final schedules and inspect the tool-call traces. A tool call alone does not show that the final plan improved.
 
 ### Live conflict-tool evaluation
@@ -140,8 +132,8 @@ The runner exits with `0` when all trials pass, `1` when there is a failure but 
 - `agent/config.py` and `agent/llm.py`: Model configuration and API integration.
 - `agent/conversation.py` and `agent/tools.py`: Conversation state and tool execution. `Conversation.last_turn` holds the most recent turn's trace.
 - `prompts/`: Model instructions.
-- `src/scheduling.py`: Deterministic overlap checking used by `check_conflicts`.
-- `src/durations.py`: Duration validation used by `check_durations`, including totals for tasks split across multiple blocks.
+- `tools/scheduling.py`: Deterministic overlap checking used by `check_conflicts`.
+- `tools/durations.py`: Duration validation used by `check_durations`, including totals for tasks split across multiple blocks.
 - `evals/`: JSONL cases, evaluator implementations, and the shared runner.
 - `ui/`: Multi-page Streamlit interface.
 
